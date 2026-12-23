@@ -1,0 +1,1783 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SB3 Extreme Minifier — Scratch 3.0 &amp; TurboWarp Compressor</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- JSZip for .sb3 extraction & DEFLATE Level 9 repacking -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #18181b; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+    .glass-panel {
+      background: rgba(24, 24, 27, 0.8);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(63, 63, 70, 0.65);
+    }
+    .dropzone-active {
+      border-color: #10b981 !important;
+      background: rgba(16, 185, 129, 0.08) !important;
+      box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.15);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-emerald-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+          <svg class="w-5 h-5 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-zinc-100 flex items-center gap-2">
+            SB3 Extreme Minifier
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              EDITOR-SAFE
+            </span>
+          </h1>
+          <p class="text-xs text-zinc-400 hidden sm:block">Maximum .sb3 &amp; project.json compression — 100% visible &amp; editable in Scratch 3.0 / TurboWarp</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900 text-zinc-300 border border-zinc-800">
+          <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+          100% Local in Browser
+        </span>
+        <button id="btn-load-sample" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Load Sample .sb3
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Responsive 2-Column Layout -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (7 cols): Dropzone, Presets, 12 Passes -->
+      <div class="lg:col-span-7 space-y-6">
+
+        <!-- 1. Dropzone -->
+        <section id="dropzone" class="relative rounded-2xl border-2 border-dashed border-zinc-700/80 bg-zinc-900/50 hover:border-indigo-500/60 transition-all p-6 sm:p-7 text-center cursor-pointer group">
+          <input id="file-input" type="file" accept=".sb3,.json,application/zip,application/json" class="hidden" />
+          <div class="flex flex-col items-center justify-center gap-2.5">
+            <div class="w-12 h-12 rounded-xl bg-zinc-800/90 border border-zinc-700 flex items-center justify-center group-hover:scale-105 transition-transform">
+              <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+              </svg>
+            </div>
+            <div>
+              <p class="text-sm sm:text-base font-semibold text-zinc-100">
+                Drop a <span class="font-mono text-emerald-400">.sb3</span> project here, or click to browse
+              </p>
+              <p class="text-xs text-zinc-400 mt-1">
+                Preserves all costumes, sounds &amp; code visibility. Raw <code class="font-mono text-zinc-300">project.json</code> is also supported.
+              </p>
+            </div>
+            <div id="file-badge" class="hidden mt-1.5 inline-flex flex-wrap items-center justify-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-800 border border-zinc-700 text-xs font-mono text-zinc-200">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="file-name-display"></span>
+              <span id="file-type-display" class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[10px]"></span>
+              <span id="asset-count-display" class="text-[11px] text-zinc-400"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Standalone JSON Fallback Notice -->
+        <div id="json-notice" class="hidden rounded-xl border border-amber-500/40 bg-amber-950/30 px-4 py-3 text-xs text-amber-200 flex items-center gap-2.5">
+          <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          <span>Raw <code class="font-mono font-semibold">project.json</code> loaded without media assets. It will be packaged into a valid <code class="font-mono font-semibold">.sb3</code> archive on download.</span>
+        </div>
+
+        <!-- 2. Presets & 12 Passes -->
+        <section class="glass-panel rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-zinc-300 flex items-center gap-2">
+              <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+              Compression Presets &amp; Pipeline
+            </h2>
+            <button id="btn-run-compress" type="button" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 transition flex items-center justify-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Re-Run Passes
+            </button>
+          </div>
+
+          <!-- 3 Presets -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <button data-preset="codePreserving" type="button" class="preset-btn text-left p-3 rounded-xl border border-zinc-800 bg-zinc-900/75 hover:border-emerald-500/60 transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-emerald-400">Code-Preserving Extreme</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-emerald-500/15 text-emerald-300">DEFAULT</span>
+              </div>
+              <p class="text-[11px] text-zinc-400 mt-1">100% visually identical in Scratch Editor. Keeps all names, comments &amp; script layout (Passes 1–9).</p>
+            </button>
+
+            <button data-preset="ultraSafe" type="button" class="preset-btn text-left p-3 rounded-xl border border-zinc-800 bg-zinc-900/75 hover:border-indigo-500/60 transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-indigo-400">Ultra-Safe Minimal</span>
+                <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+              </div>
+              <p class="text-[11px] text-zinc-400 mt-1">Only XML-safe ID shortening + JSON/ZIP minification (Passes 1, 2, 3, 9). Zero structural edits.</p>
+            </button>
+
+            <button data-preset="destructiveMax" type="button" class="preset-btn text-left p-3 rounded-xl border border-zinc-800 bg-zinc-900/75 hover:border-amber-500/60 transition">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-amber-400">Release / Destructive Max</span>
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+              </div>
+              <p class="text-[11px] text-zinc-400 mt-1">All lossless passes + strips <code class="font-mono">// %s</code> &amp; sticky comments (Passes 1–11; Pass 12 opt-in).</p>
+            </button>
+          </div>
+
+          <!-- Section A: Lossless & Code-Preserving -->
+          <div class="space-y-2.5 pt-1">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                Section A — Lossless &amp; Code-Preserving (100% Identical in Scratch Editor)
+              </h3>
+            </div>
+            <div id="passes-section-a" class="space-y-2"></div>
+          </div>
+
+          <!-- Section B: Opt-in Destructive -->
+          <div class="space-y-2.5 pt-2 border-t border-zinc-800/80">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                Section B — Opt-in Destructive Passes (Alters Comments / List Data)
+              </h3>
+            </div>
+            <div id="passes-section-b" class="space-y-2"></div>
+          </div>
+        </section>
+      </div>
+
+      <!-- RIGHT COLUMN (5 cols): Size Stats, 5 MB Bar, Safety Check, Export, Bloat Breakdown -->
+      <div class="lg:col-span-5 space-y-6">
+
+        <!-- Empty State Placeholder -->
+        <section id="empty-state" class="glass-panel rounded-2xl p-8 text-center space-y-3">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-center">
+            <svg class="w-6 h-6 text-zinc-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          </div>
+          <h2 class="text-sm font-semibold text-zinc-200">No Project Loaded Yet</h2>
+          <p class="text-xs text-zinc-400 max-w-xs mx-auto">
+            Drop a <code class="font-mono text-emerald-400">.sb3</code> file on the left, or click <strong class="text-indigo-300">Load Sample .sb3</strong> in the header to test the live compressor.
+          </p>
+        </section>
+
+        <!-- Active Results Panel -->
+        <div id="results-panel" class="hidden space-y-6">
+
+          <!-- 1. Export Primary CTA -->
+          <section class="glass-panel rounded-2xl p-5 space-y-3 border-emerald-500/30">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Export Minified Project</h2>
+              <span id="exec-time" class="text-[11px] font-mono text-zinc-500">0 ms</span>
+            </div>
+            <button id="btn-download-sb3" type="button" class="w-full py-3.5 px-4 rounded-xl text-sm font-bold bg-gradient-to-r from-emerald-500 to-indigo-500 hover:from-emerald-400 hover:to-indigo-400 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 text-zinc-950 shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span id="btn-download-sb3-text">Download Minified .sb3</span>
+            </button>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-download-json" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+                project.json
+              </button>
+              <button id="btn-copy-md" type="button" class="py-2 px-3 rounded-xl text-xs font-semibold bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition flex items-center justify-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                Copy Report
+              </button>
+            </div>
+          </section>
+
+          <!-- 2. Size Comparison & 5.00 MB Scratch Limit Bar -->
+          <section class="glass-panel rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Size Comparison</h2>
+              <div id="limit-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium"></div>
+            </div>
+
+            <!-- project.json vs .sb3 Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div class="rounded-xl bg-zinc-950/80 border border-zinc-800 p-3.5 space-y-1">
+                <div class="text-[11px] text-zinc-400 font-medium">project.json</div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span id="stat-json-after" class="text-lg font-mono font-bold text-emerald-400">0 KB</span>
+                  <span id="stat-json-pct" class="text-xs font-mono font-semibold text-emerald-300">-0.0%</span>
+                </div>
+                <div id="stat-json-detail" class="text-[11px] font-mono text-zinc-500">Before: 0 KB (-0 B)</div>
+              </div>
+
+              <div class="rounded-xl bg-zinc-950/80 border border-indigo-500/30 p-3.5 space-y-1">
+                <div class="text-[11px] text-indigo-300 font-medium">.sb3 Archive (ZIP Lv.9)</div>
+                <div class="flex items-baseline justify-between gap-2">
+                  <span id="stat-sb3-after" class="text-lg font-mono font-bold text-indigo-300">Packing...</span>
+                  <span id="stat-sb3-pct" class="text-xs font-mono font-semibold text-indigo-300">—</span>
+                </div>
+                <div id="stat-sb3-detail" class="text-[11px] font-mono text-zinc-500">Before: —</div>
+              </div>
+            </div>
+
+            <!-- 5.00 MB Limit Progress Bar -->
+            <div class="space-y-1.5 pt-1">
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span class="text-zinc-400">Scratch 5.00 MB Limit (5,250,000 B)</span>
+                <span id="limit-pct-text" class="text-zinc-200 font-semibold">0.0%</span>
+              </div>
+              <div class="relative h-4 w-full bg-zinc-950 rounded-full overflow-hidden border border-zinc-800">
+                <div id="bar-original" class="absolute inset-y-0 left-0 bg-zinc-700/50 transition-all duration-500" style="width:0%"></div>
+                <div id="bar-compressed" class="absolute inset-y-0 left-0 bg-emerald-500 transition-all duration-500" style="width:0%"></div>
+              </div>
+              <div id="headroom-text" class="text-[11px] font-mono text-zinc-400 text-right"></div>
+            </div>
+          </section>
+
+          <!-- 3. Scratch Editor Safety Self-Check -->
+          <section class="glass-panel rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Scratch Editor Safety Self-Check</h2>
+              <span id="verify-badge" class="px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400">PASS</span>
+            </div>
+            <ul id="verify-list" class="space-y-2 text-xs font-mono text-zinc-300"></ul>
+          </section>
+
+          <!-- 4. Bloat Breakdown & Top 5 Heaviest Lists -->
+          <section class="glass-panel rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">project.json Bloat Breakdown</h2>
+              <span id="an-summary" class="text-[11px] font-mono text-zinc-500">0 sprites · 0 blocks</span>
+            </div>
+
+            <div class="space-y-2">
+              <div id="an-breakdown-bar" class="h-3 w-full rounded-full bg-zinc-950 overflow-hidden flex border border-zinc-800"></div>
+              <div class="grid grid-cols-2 gap-1.5 text-[11px] text-zinc-400">
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-emerald-500"></span>Blocks <strong id="bd-blocks" class="font-mono text-zinc-200 ml-auto"></strong></span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-indigo-500"></span>Lists <strong id="bd-lists" class="font-mono text-zinc-200 ml-auto"></strong></span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-cyan-500"></span>Variables <strong id="bd-vars" class="font-mono text-zinc-200 ml-auto"></strong></span>
+                <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-amber-500"></span>Comments <strong id="bd-comments" class="font-mono text-zinc-200 ml-auto"></strong></span>
+                <span class="col-span-2 flex items-center gap-1.5"><span class="w-2 h-2 rounded-sm bg-zinc-500"></span>Monitors / Meta / Other <strong id="bd-other" class="font-mono text-zinc-200 ml-auto"></strong></span>
+              </div>
+            </div>
+
+            <!-- Top 5 Heaviest Lists -->
+            <div class="space-y-2 pt-2 border-t border-zinc-800/80">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-zinc-300">Top 5 Heaviest Lists</span>
+                <span class="text-[10px] text-zinc-500">Used by Pass 12</span>
+              </div>
+              <div class="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/60">
+                <table class="w-full text-left text-[11px]">
+                  <thead class="bg-zinc-900/90 text-zinc-400 border-b border-zinc-800">
+                    <tr>
+                      <th class="py-2 px-2.5 font-medium">List (Sprite)</th>
+                      <th class="py-2 px-2 font-medium text-right">Items</th>
+                      <th class="py-2 px-2 font-medium text-right">Size</th>
+                      <th class="py-2 px-2.5 font-medium text-right">Pass 12</th>
+                    </tr>
+                  </thead>
+                  <tbody id="an-top-lists" class="divide-y divide-zinc-800/60 font-mono text-zinc-300">
+                    <tr><td colspan="4" class="py-3 text-center text-zinc-500">No lists found</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-xs text-zinc-500">
+    SB3 Extreme Minifier — 100% Client-Side Scratch 3.0 &amp; TurboWarp Compressor. Zero server uploads.
+  </footer>
+
+  <script>
+    /**
+     * ============================================================================
+     * SB3 Extreme Minifier — Core Engine (100% Scratch Editor Safe)
+     * ============================================================================
+     */
+
+    const SCRATCH_LIMIT_BYTES = 5250000;
+
+    // Strictly XML-safe & JSON-safe alphabet (NO < > & " ' \ $ % / ` or whitespace)
+    const SAFE_ALPHABET = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!#()*+,-.:;=?@[]^_{|}~";
+
+    const FORBIDDEN_KEYS = new Set([
+      "__proto__", "constructor", "prototype", "toString", "valueOf",
+      "hasOwnProperty", "isPrototypeOf", "propertyIsEnumerable", "toLocaleString"
+    ]);
+
+    const XML_UNSAFE_REGEX = /[<>&"'\\\s]/;
+    const AUTO_PROTECT_KEYWORDS = ["data", "obj", "mesh", "level", "map", "const"];
+
+    // 12 Independent Passes split into Section A (Lossless) and Section B (Opt-in Destructive)
+    const PASS_DEFS = [
+      // Section A — Lossless & Code-Preserving
+      { id: "p1",  num: 1,  section: "A", badge: "Lossless",    name: "Per-Sprite Short Block IDs", desc: "Frequency-sorted XML-safe IDs per sprite (a, b, c...). Updates next, parent, inputs & comments.blockId." },
+      { id: "p2",  num: 2,  section: "A", badge: "Lossless",    name: "Short Variable, List & Broadcast IDs", desc: "Replaces 20-char UUIDs with shortest XML-safe IDs while keeping exact names untouched." },
+      { id: "p3",  num: 3,  section: "A", badge: "Lossless",    name: "Short Custom Block argumentids", desc: "Shortens mutation.argumentids & matching input keys; keeps proccode & argumentnames intact." },
+      { id: "p4",  num: 4,  section: "A", badge: "Lossless",    name: "Strip Safe Falsy Block Flags", desc: "Removes only shadow:false, topLevel:false, and next:null. Strictly preserves inputs, fields, parent & mutations." },
+      { id: "p5",  num: 5,  section: "A", badge: "Lossless",    name: "Clear Hidden Shadow Fallback Values", desc: "Clears hidden fallback strings inside obscured [3, reporter, [4..10, val]] inputs." },
+      { id: "p6",  num: 6,  section: "A", badge: "Lossless",    name: "Round Coordinates to Integers", desc: "Rounds x and y on top-level blocks, comments, sprites & monitors to nearest integer." },
+      { id: "p7",  num: 7,  section: "A", badge: "Lossless",    name: "Remove Orphan / Unreferenced Blocks", desc: "Removes non-topLevel blocks not referenced by any next, parent, inputs, or custom_block." },
+      { id: "p8",  num: 8,  section: "A", badge: "Lossless",    name: "Remove Hidden Unused Monitors", desc: "Removes project.monitors entries where visible === false." },
+      { id: "p9",  num: 9,  section: "A", badge: "Lossless",    name: "Optimize .sb3 ZIP (DEFLATE Lv.9) + Minify SVG", desc: "Zero-whitespace JSON, strips XML comments/whitespace from .svg costumes, repacks at DEFLATE Level 9." },
+      // Section B — Opt-in Destructive
+      { id: "p10", num: 10, section: "B", badge: "Destructive", name: "Strip // %s No-Op Comment Blocks", desc: "Splices out calls to empty custom blocks (next === null), relinking parent.next & SUBSTACK inputs cleanly." },
+      { id: "p11", num: 11, section: "B", badge: "Destructive", name: "Strip Sticky-Note Comments", desc: "Clears target.comments = {} across all sprites and stage." },
+      { id: "p12", num: 12, section: "B", badge: "Destructive", name: "Clear Unprotected List Data", desc: "Empties list items for lists not marked 'Protected' in the Top 5 Heaviest Lists table." }
+    ];
+
+    const PRESETS = {
+      codePreserving: { p1:true, p2:true, p3:true, p4:true,  p5:true,  p6:true,  p7:true,  p8:true,  p9:true,  p10:false, p11:false, p12:false },
+      ultraSafe:      { p1:true, p2:true, p3:true, p4:false, p5:false, p6:false, p7:false, p8:false, p9:true,  p10:false, p11:false, p12:false },
+      destructiveMax: { p1:true, p2:true, p3:true, p4:true,  p5:true,  p6:true,  p7:true,  p8:true,  p9:true,  p10:true,  p11:true,  p12:false }
+    };
+
+    // Immutable original state + live minified state
+    const appState = {
+      baseName: "project",
+      fileName: "",
+      isStandaloneJson: false,
+      assetFiles: [], // [{ name, data (Uint8Array) }]
+      originalSb3Bytes: 0,
+      minifiedSb3Bytes: 0,
+      minifiedSb3Blob: null,
+      originalJsonStr: "",
+      originalBytes: 0,
+      compressedJsonStr: "",
+      compressedBytes: 0,
+      svgBytesSaved: 0,
+      protectedListIds: new Set(),
+      passReports: [],
+      verifyResult: null,
+      analysis: null,
+      repackToken: 0
+    };
+
+    const textEncoder = new TextEncoder();
+    const textDecoder = new TextDecoder();
+
+    function getByteLength(str) {
+      return textEncoder.encode(str).length;
+    }
+
+    function formatBytes(bytes, decimals = 2) {
+      const sign = bytes < 0 ? "-" : "";
+      const abs = Math.abs(bytes);
+      if (abs < 1024) return `${sign}${abs} B`;
+      if (abs < 1024 * 1024) return `${sign}${(abs / 1024).toFixed(decimals)} KB`;
+      return `${sign}${(abs / (1024 * 1024)).toFixed(decimals)} MB`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[s]));
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const styles = {
+        success: "bg-emerald-950/95 border-emerald-500/50 text-emerald-200",
+        error:   "bg-red-950/95 border-red-500/50 text-red-200",
+        info:    "bg-zinc-900/95 border-zinc-700 text-zinc-100"
+      };
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove("translate-y-2", "opacity-0"));
+      setTimeout(() => {
+        el.classList.add("translate-y-2", "opacity-0");
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    function createIdGenerator(existingSet = null) {
+      let counter = 0;
+      const base = SAFE_ALPHABET.length;
+      return function nextId() {
+        while (true) {
+          let n = counter++;
+          let id = "";
+          do {
+            id = SAFE_ALPHABET[n % base] + id;
+            n = Math.floor(n / base) - 1;
+          } while (n >= 0);
+          if (FORBIDDEN_KEYS.has(id)) continue;
+          if (existingSet && existingSet.has(id)) continue;
+          return id;
+        }
+      };
+    }
+
+    /**
+     * ============================================================================
+     * Render Pass Toggles UI
+     * ============================================================================
+     */
+    function initPassesUI() {
+      const renderPassCard = (p) => {
+        const isDestructive = p.section === "B";
+        const borderClass = isDestructive ? "border-amber-500/25" : "border-zinc-800/90";
+        const badgeClass = isDestructive
+          ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
+          : "bg-emerald-500/15 text-emerald-400 border-emerald-500/30";
+        const accentClass = isDestructive ? "accent-amber-500" : "accent-emerald-500";
+        return `
+          <div class="rounded-xl bg-zinc-900/65 border ${borderClass} p-3 flex items-start justify-between gap-3">
+            <label class="flex items-start gap-3 cursor-pointer flex-1">
+              <input type="checkbox" id="opt-${p.id}" class="mt-0.5 w-4 h-4 rounded ${accentClass}" />
+              <div>
+                <div class="text-xs font-semibold text-zinc-100 flex flex-wrap items-center gap-1.5">
+                  <span>${p.num}. ${p.name}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-medium border ${badgeClass}">${p.badge}</span>
+                </div>
+                <div class="text-[11px] text-zinc-400 mt-0.5 leading-relaxed">${p.desc}</div>
+              </div>
+            </label>
+            <span id="save-${p.id}" class="font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-500 shrink-0">-0 B</span>
+          </div>
+        `;
+      };
+
+      document.getElementById("passes-section-a").innerHTML = PASS_DEFS.filter(p => p.section === "A").map(renderPassCard).join("");
+      document.getElementById("passes-section-b").innerHTML = PASS_DEFS.filter(p => p.section === "B").map(renderPassCard).join("");
+    }
+
+    /**
+     * ============================================================================
+     * Bloat Analyzer (Original Project Diagnostics)
+     * ============================================================================
+     */
+    function analyzeProject(proj) {
+      const targets = proj.targets || [];
+      let totalBlocks = 0;
+      let blocksBytes = 0, listsBytes = 0, varsBytes = 0, commentsBytes = 0;
+      const allLists = [];
+
+      for (const target of targets) {
+        const blocks = target.blocks || {};
+        const vars = target.variables || {};
+        const lists = target.lists || {};
+        const comments = target.comments || {};
+
+        totalBlocks += Object.keys(blocks).length;
+        blocksBytes += getByteLength(JSON.stringify(blocks));
+        listsBytes += getByteLength(JSON.stringify(lists));
+        varsBytes += getByteLength(JSON.stringify(vars));
+        commentsBytes += getByteLength(JSON.stringify(comments));
+
+        for (const lid of Object.keys(lists)) {
+          const entry = lists[lid];
+          const name = entry[0];
+          const items = Array.isArray(entry[1]) ? entry[1] : [];
+          allLists.push({
+            id: lid,
+            sprite: target.isStage ? "Stage" : target.name,
+            name,
+            count: items.length,
+            bytes: getByteLength(JSON.stringify(entry))
+          });
+        }
+      }
+
+      allLists.sort((a, b) => b.bytes - a.bytes);
+      const otherBytes = Math.max(0, appState.originalBytes - blocksBytes - listsBytes - varsBytes - commentsBytes);
+
+      return {
+        targetsCount: targets.length,
+        totalBlocks,
+        blocksBytes,
+        listsBytes,
+        varsBytes,
+        commentsBytes,
+        otherBytes,
+        topLists: allLists.slice(0, 5)
+      };
+    }
+
+    /**
+     * ============================================================================
+     * 12 Compression Passes (Strictly Scratch-Editor-Safe)
+     * ============================================================================
+     */
+
+    // Pass 1: Per-Sprite Short Block IDs (Frequency-sorted, XML-safe)
+    function pass1_shortenBlockIds(proj) {
+      for (const target of proj.targets || []) {
+        const blocks = target.blocks;
+        if (!blocks || typeof blocks !== "object") continue;
+
+        const freq = Object.create(null);
+        const addFreq = (id) => {
+          if (typeof id === "string" && Object.prototype.hasOwnProperty.call(blocks, id)) {
+            freq[id] = (freq[id] || 0) + 1;
+          }
+        };
+
+        for (const id of Object.keys(blocks)) {
+          addFreq(id);
+          const b = blocks[id];
+          if (!b || Array.isArray(b)) continue;
+          if (b.parent) addFreq(b.parent);
+          if (b.next) addFreq(b.next);
+          if (b.inputs) {
+            for (const key of Object.keys(b.inputs)) {
+              const inp = b.inputs[key];
+              if (Array.isArray(inp)) {
+                if (typeof inp[1] === "string") addFreq(inp[1]);
+                if (typeof inp[2] === "string") addFreq(inp[2]);
+              }
+            }
+          }
+        }
+        if (target.comments) {
+          for (const cid of Object.keys(target.comments)) {
+            const c = target.comments[cid];
+            if (c && c.blockId) addFreq(c.blockId);
+          }
+        }
+
+        const sortedIds = Object.keys(blocks).sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
+        const nextId = createIdGenerator();
+        const idMap = Object.create(null);
+        for (const oldId of sortedIds) idMap[oldId] = nextId();
+
+        const newBlocks = Object.create(null);
+        for (const oldId of sortedIds) {
+          const newId = idMap[oldId];
+          const b = blocks[oldId];
+          if (b && !Array.isArray(b)) {
+            if (typeof b.parent === "string" && idMap[b.parent]) b.parent = idMap[b.parent];
+            if (typeof b.next === "string" && idMap[b.next]) b.next = idMap[b.next];
+            if (b.inputs) {
+              for (const key of Object.keys(b.inputs)) {
+                const inp = b.inputs[key];
+                if (Array.isArray(inp)) {
+                  if (typeof inp[1] === "string" && idMap[inp[1]]) inp[1] = idMap[inp[1]];
+                  if (typeof inp[2] === "string" && idMap[inp[2]]) inp[2] = idMap[inp[2]];
+                }
+              }
+            }
+          }
+          newBlocks[newId] = b;
+        }
+        target.blocks = newBlocks;
+
+        if (target.comments) {
+          for (const cid of Object.keys(target.comments)) {
+            const c = target.comments[cid];
+            if (c && typeof c.blockId === "string" && idMap[c.blockId]) {
+              c.blockId = idMap[c.blockId];
+            }
+          }
+        }
+      }
+    }
+
+    // Pass 2: Short Variable, List & Broadcast IDs (Global unique XML-safe IDs, names untouched)
+    function pass2_shortenVarListBroadcastIds(proj) {
+      const freq = Object.create(null);
+      const validIds = new Set();
+
+      for (const target of proj.targets || []) {
+        for (const id of Object.keys(target.variables || {})) { validIds.add(id); freq[id] = (freq[id] || 0) + 1; }
+        for (const id of Object.keys(target.lists || {})) { validIds.add(id); freq[id] = (freq[id] || 0) + 1; }
+        for (const id of Object.keys(target.broadcasts || {})) { validIds.add(id); freq[id] = (freq[id] || 0) + 1; }
+      }
+
+      const bump = (id) => {
+        if (typeof id === "string" && validIds.has(id)) freq[id] = (freq[id] || 0) + 1;
+      };
+
+      for (const target of proj.targets || []) {
+        const blocks = target.blocks || {};
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b) continue;
+          if (Array.isArray(b)) {
+            if ((b[0] === 11 || b[0] === 12 || b[0] === 13) && typeof b[2] === "string") bump(b[2]);
+            continue;
+          }
+          if (b.fields) {
+            for (const fname of ["VARIABLE", "LIST", "BROADCAST_OPTION"]) {
+              if (Array.isArray(b.fields[fname]) && typeof b.fields[fname][1] === "string") bump(b.fields[fname][1]);
+            }
+          }
+          if (b.inputs) {
+            for (const key of Object.keys(b.inputs)) {
+              const inp = b.inputs[key];
+              if (!Array.isArray(inp)) continue;
+              for (let i = 1; i <= 2; i++) {
+                const sub = inp[i];
+                if (Array.isArray(sub) && (sub[0] === 11 || sub[0] === 12 || sub[0] === 13) && typeof sub[2] === "string") {
+                  bump(sub[2]);
+                }
+              }
+            }
+          }
+        }
+      }
+      for (const m of proj.monitors || []) {
+        if (m && typeof m.id === "string") bump(m.id);
+      }
+
+      const sorted = Array.from(validIds).sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
+      const nextId = createIdGenerator();
+      const idMap = Object.create(null);
+      for (const oldId of sorted) idMap[oldId] = nextId();
+
+      for (const target of proj.targets || []) {
+        if (target.variables) {
+          const nv = Object.create(null);
+          for (const k of Object.keys(target.variables)) nv[idMap[k] || k] = target.variables[k];
+          target.variables = nv;
+        }
+        if (target.lists) {
+          const nl = Object.create(null);
+          for (const k of Object.keys(target.lists)) nl[idMap[k] || k] = target.lists[k];
+          target.lists = nl;
+        }
+        if (target.broadcasts) {
+          const nb = Object.create(null);
+          for (const k of Object.keys(target.broadcasts)) nb[idMap[k] || k] = target.broadcasts[k];
+          target.broadcasts = nb;
+        }
+
+        const blocks = target.blocks || {};
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b) continue;
+          if (Array.isArray(b)) {
+            if ((b[0] === 11 || b[0] === 12 || b[0] === 13) && idMap[b[2]]) b[2] = idMap[b[2]];
+            continue;
+          }
+          if (b.fields) {
+            for (const fname of ["VARIABLE", "LIST", "BROADCAST_OPTION"]) {
+              if (Array.isArray(b.fields[fname]) && idMap[b.fields[fname][1]]) {
+                b.fields[fname][1] = idMap[b.fields[fname][1]];
+              }
+            }
+          }
+          if (b.inputs) {
+            for (const key of Object.keys(b.inputs)) {
+              const inp = b.inputs[key];
+              if (!Array.isArray(inp)) continue;
+              for (let i = 1; i <= 2; i++) {
+                const sub = inp[i];
+                if (Array.isArray(sub) && (sub[0] === 11 || sub[0] === 12 || sub[0] === 13) && idMap[sub[2]]) {
+                  sub[2] = idMap[sub[2]];
+                }
+              }
+            }
+          }
+        }
+      }
+
+      for (const m of proj.monitors || []) {
+        if (m && typeof m.id === "string" && idMap[m.id]) m.id = idMap[m.id];
+      }
+    }
+
+    // Pass 3: Short Custom Block argumentids (proccode & argumentnames 100% untouched)
+    function pass3_shortenProcArgIds(proj) {
+      for (const target of proj.targets || []) {
+        const blocks = target.blocks;
+        if (!blocks) continue;
+        const procMaps = Object.create(null);
+
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b || Array.isArray(b) || b.opcode !== "procedures_prototype" || !b.mutation) continue;
+          const proccode = b.mutation.proccode;
+          if (!proccode || !b.mutation.argumentids) continue;
+
+          let argIds;
+          try { argIds = JSON.parse(b.mutation.argumentids); } catch { continue; }
+          if (!Array.isArray(argIds) || argIds.length === 0) continue;
+
+          const nextId = createIdGenerator();
+          const map = Object.create(null);
+          const newArgIds = argIds.map(oldId => {
+            const nid = nextId();
+            map[oldId] = nid;
+            return nid;
+          });
+          procMaps[proccode] = map;
+          b.mutation.argumentids = JSON.stringify(newArgIds);
+
+          if (b.inputs) {
+            const newInputs = Object.create(null);
+            for (const k of Object.keys(b.inputs)) newInputs[map[k] || k] = b.inputs[k];
+            b.inputs = newInputs;
+          }
+        }
+
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b || Array.isArray(b) || b.opcode !== "procedures_call" || !b.mutation) continue;
+          const map = procMaps[b.mutation.proccode];
+          if (!map) continue;
+
+          if (b.mutation.argumentids) {
+            try {
+              const argIds = JSON.parse(b.mutation.argumentids);
+              if (Array.isArray(argIds)) {
+                b.mutation.argumentids = JSON.stringify(argIds.map(id => map[id] || id));
+              }
+            } catch {}
+          }
+          if (b.inputs) {
+            const newInputs = Object.create(null);
+            for (const k of Object.keys(b.inputs)) newInputs[map[k] || k] = b.inputs[k];
+            b.inputs = newInputs;
+          }
+        }
+      }
+    }
+
+    // Pass 4: Strip Safe Falsy Block Flags ONLY (NEVER delete inputs, fields, parent, x, y, mutation.tagName, mutation.children)
+    function pass4_stripSafeFalsyFlags(proj) {
+      for (const target of proj.targets || []) {
+        const blocks = target.blocks || {};
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b || Array.isArray(b)) continue;
+          if (b.shadow === false) delete b.shadow;
+          if (b.topLevel === false) delete b.topLevel;
+          if (b.next === null) delete b.next;
+        }
+      }
+    }
+
+    // Pass 5: Clear Hidden Shadow Fallback Values ([3, blockOrVar, [primType, val]])
+    function pass5_clearHiddenFallbacks(proj) {
+      for (const target of proj.targets || []) {
+        const blocks = target.blocks || {};
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b || Array.isArray(b) || !b.inputs) continue;
+          for (const key of Object.keys(b.inputs)) {
+            const inp = b.inputs[key];
+            if (Array.isArray(inp) && inp[0] === 3 && Array.isArray(inp[2])) {
+              const primType = inp[2][0];
+              if (primType === 4 || primType === 5 || primType === 6 || primType === 7 || primType === 8 || primType === 10) {
+                inp[2][1] = "";
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Pass 6: Round Coordinates to Integers
+    function pass6_roundCoords(proj) {
+      for (const target of proj.targets || []) {
+        if (typeof target.x === "number") target.x = Math.round(target.x);
+        if (typeof target.y === "number") target.y = Math.round(target.y);
+
+        const blocks = target.blocks || {};
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b) continue;
+          if (Array.isArray(b)) {
+            // Top-level array primitive [12, name, id, x, y] or [13, name, id, x, y]
+            if (typeof b[3] === "number") b[3] = Math.round(b[3]);
+            if (typeof b[4] === "number") b[4] = Math.round(b[4]);
+          } else if (b.topLevel) {
+            if (typeof b.x === "number") b.x = Math.round(b.x);
+            if (typeof b.y === "number") b.y = Math.round(b.y);
+          }
+        }
+
+        if (target.comments) {
+          for (const cid of Object.keys(target.comments)) {
+            const c = target.comments[cid];
+            if (!c) continue;
+            if (typeof c.x === "number") c.x = Math.round(c.x);
+            if (typeof c.y === "number") c.y = Math.round(c.y);
+          }
+        }
+      }
+
+      for (const m of proj.monitors || []) {
+        if (!m) continue;
+        if (typeof m.x === "number") m.x = Math.round(m.x);
+        if (typeof m.y === "number") m.y = Math.round(m.y);
+      }
+    }
+
+    // Pass 7: Remove Orphan / Unreferenced Non-TopLevel Blocks
+    function pass7_removeOrphanBlocks(proj) {
+      for (const target of proj.targets || []) {
+        const blocks = target.blocks;
+        if (!blocks) continue;
+
+        let changed = true;
+        while (changed) {
+          changed = false;
+          const referenced = new Set();
+
+          for (const bid of Object.keys(blocks)) {
+            const b = blocks[bid];
+            if (!b || Array.isArray(b)) continue;
+            if (typeof b.next === "string") referenced.add(b.next);
+            if (typeof b.parent === "string") referenced.add(b.parent);
+            if (b.inputs) {
+              for (const k of Object.keys(b.inputs)) {
+                const inp = b.inputs[k];
+                if (Array.isArray(inp)) {
+                  if (typeof inp[1] === "string") referenced.add(inp[1]);
+                  if (typeof inp[2] === "string") referenced.add(inp[2]);
+                }
+              }
+            }
+          }
+
+          for (const bid of Object.keys(blocks)) {
+            const b = blocks[bid];
+            if (!b || Array.isArray(b)) continue;
+            if (!b.topLevel && !referenced.has(bid)) {
+              delete blocks[bid];
+              changed = true;
+            }
+          }
+        }
+
+        if (target.comments) {
+          for (const cid of Object.keys(target.comments)) {
+            const c = target.comments[cid];
+            if (c && c.blockId && !blocks[c.blockId]) c.blockId = null;
+          }
+        }
+      }
+    }
+
+    // Pass 8: Remove Hidden Unused Monitors
+    function pass8_removeHiddenMonitors(proj) {
+      if (Array.isArray(proj.monitors)) {
+        proj.monitors = proj.monitors.filter(m => m && m.visible === true);
+      }
+    }
+
+    // Helper for Pass 10
+    function deleteBlockAndInputs(blocks, blockId) {
+      const b = blocks[blockId];
+      if (!b) return;
+      delete blocks[blockId];
+      if (!Array.isArray(b) && b.inputs) {
+        for (const key of Object.keys(b.inputs)) {
+          const inp = b.inputs[key];
+          if (!Array.isArray(inp)) continue;
+          if (typeof inp[1] === "string" && blocks[inp[1]]) deleteBlockAndInputs(blocks, inp[1]);
+          if (typeof inp[2] === "string" && blocks[inp[2]]) deleteBlockAndInputs(blocks, inp[2]);
+        }
+      }
+    }
+
+    // Pass 10 (Opt-in Destructive): Strip // %s No-Op Comment Blocks
+    function pass10_stripNoopCommentBlocks(proj) {
+      for (const target of proj.targets || []) {
+        const blocks = target.blocks;
+        if (!blocks) continue;
+
+        const noopProccodes = new Set();
+        const noopDefIds = [];
+
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (!b || Array.isArray(b) || b.opcode !== "procedures_definition") continue;
+          if (!b.next) {
+            const customInput = b.inputs && b.inputs.custom_block;
+            const protoId = Array.isArray(customInput) ? customInput[1] : null;
+            const proto = protoId ? blocks[protoId] : null;
+            if (proto && proto.mutation && proto.mutation.proccode) {
+              noopProccodes.add(proto.mutation.proccode);
+              noopDefIds.push(bid);
+            }
+          }
+        }
+
+        if (noopProccodes.size === 0) continue;
+
+        const callIds = Object.keys(blocks).filter(bid => {
+          const b = blocks[bid];
+          return b && !Array.isArray(b) && b.opcode === "procedures_call" &&
+                 b.mutation && noopProccodes.has(b.mutation.proccode);
+        });
+
+        for (const cid of callIds) {
+          const callBlock = blocks[cid];
+          if (!callBlock) continue;
+          const parentId = callBlock.parent;
+          const nextId = callBlock.next || null;
+
+          if (parentId && blocks[parentId]) {
+            const parent = blocks[parentId];
+            if (parent.next === cid) {
+              parent.next = nextId;
+            } else if (parent.inputs) {
+              for (const inKey of Object.keys(parent.inputs)) {
+                const inp = parent.inputs[inKey];
+                if (Array.isArray(inp) && inp[1] === cid) {
+                  if (nextId) inp[1] = nextId;
+                  else delete parent.inputs[inKey];
+                }
+              }
+            }
+          }
+
+          if (nextId && blocks[nextId]) {
+            const nextBlock = blocks[nextId];
+            nextBlock.parent = parentId || null;
+            if (!parentId) {
+              nextBlock.topLevel = true;
+              nextBlock.x = typeof callBlock.x === "number" ? callBlock.x : 0;
+              nextBlock.y = typeof callBlock.y === "number" ? callBlock.y : 0;
+            }
+          }
+
+          deleteBlockAndInputs(blocks, cid);
+        }
+
+        for (const defId of noopDefIds) {
+          deleteBlockAndInputs(blocks, defId);
+        }
+
+        if (target.comments) {
+          for (const cid of Object.keys(target.comments)) {
+            const c = target.comments[cid];
+            if (c && c.blockId && !blocks[c.blockId]) c.blockId = null;
+          }
+        }
+      }
+    }
+
+    // Pass 11 (Opt-in Destructive): Strip Sticky-Note Comments
+    function pass11_stripStickyComments(proj) {
+      for (const target of proj.targets || []) {
+        target.comments = {};
+        const blocks = target.blocks || {};
+        for (const bid of Object.keys(blocks)) {
+          const b = blocks[bid];
+          if (b && !Array.isArray(b) && "comment" in b) {
+            delete b.comment;
+          }
+        }
+      }
+    }
+
+    // Pass 12 (Opt-in Destructive): Clear Unprotected List Data (runs BEFORE ID shortening)
+    function pass12_clearUnprotectedLists(proj) {
+      for (const target of proj.targets || []) {
+        if (!target.lists) continue;
+        for (const lid of Object.keys(target.lists)) {
+          if (!appState.protectedListIds.has(lid) && Array.isArray(target.lists[lid][1])) {
+            target.lists[lid][1] = [];
+          }
+        }
+      }
+    }
+
+    // SVG Asset Minifier (for Pass 9)
+    function minifySvgBytes(uint8) {
+      try {
+        const str = textDecoder.decode(uint8);
+        const min = str
+          .replace(/<!--[\s\S]*?-->/g, "")
+          .replace(/>\s+</g, "><")
+          .replace(/\s{2,}/g, " ")
+          .trim();
+        const out = textEncoder.encode(min);
+        return out.length < uint8.length ? out : uint8;
+      } catch {
+        return uint8;
+      }
+    }
+
+    /**
+     * ============================================================================
+     * Scratch Editor Safety Self-Check Validator
+     * ============================================================================
+     */
+    function verifyEditorSafety(jsonStr) {
+      const checks = [];
+      let parsed = null;
+
+      // 1. Valid JSON syntax
+      try {
+        parsed = JSON.parse(jsonStr);
+        checks.push({ ok: true, msg: "Valid JSON syntax" });
+      } catch (e) {
+        checks.push({ ok: false, msg: `Invalid JSON syntax: ${e.message}` });
+        return { passed: false, checks };
+      }
+
+      let xmlUnsafeCount = 0;
+      let schemaViolations = 0;
+      let brokenLinks = 0;
+
+      for (const target of parsed.targets || []) {
+        // Check var/list/broadcast IDs for XML safety
+        for (const id of Object.keys(target.variables || {})) if (XML_UNSAFE_REGEX.test(id)) xmlUnsafeCount++;
+        for (const id of Object.keys(target.lists || {})) if (XML_UNSAFE_REGEX.test(id)) xmlUnsafeCount++;
+        for (const id of Object.keys(target.broadcasts || {})) if (XML_UNSAFE_REGEX.test(id)) xmlUnsafeCount++;
+
+        const blocks = target.blocks || {};
+        for (const bid of Object.keys(blocks)) {
+          if (XML_UNSAFE_REGEX.test(bid)) xmlUnsafeCount++;
+          const b = blocks[bid];
+          if (!b || Array.isArray(b)) continue;
+
+          // 3. Editor Schema Intact
+          if (!b.inputs || typeof b.inputs !== "object") schemaViolations++;
+          if (!b.fields || typeof b.fields !== "object") schemaViolations++;
+          if (!("parent" in b)) schemaViolations++;
+          if (b.topLevel && (typeof b.x !== "number" || typeof b.y !== "number")) schemaViolations++;
+          if (b.mutation && (!b.mutation.tagName || !Array.isArray(b.mutation.children))) schemaViolations++;
+
+          // Check argumentids XML safety
+          if (b.mutation && b.mutation.argumentids) {
+            try {
+              const aids = JSON.parse(b.mutation.argumentids);
+              if (Array.isArray(aids)) {
+                for (const aid of aids) if (XML_UNSAFE_REGEX.test(String(aid))) xmlUnsafeCount++;
+              }
+            } catch {
+              schemaViolations++;
+            }
+          }
+
+          // 4. Reference Integrity
+          if (typeof b.parent === "string" && !Object.prototype.hasOwnProperty.call(blocks, b.parent)) brokenLinks++;
+          if (typeof b.next === "string" && !Object.prototype.hasOwnProperty.call(blocks, b.next)) brokenLinks++;
+          if (b.inputs) {
+            for (const k of Object.keys(b.inputs)) {
+              const inp = b.inputs[k];
+              if (!Array.isArray(inp)) continue;
+              if (typeof inp[1] === "string" && !Object.prototype.hasOwnProperty.call(blocks, inp[1])) brokenLinks++;
+              if (typeof inp[2] === "string" && !Object.prototype.hasOwnProperty.call(blocks, inp[2])) brokenLinks++;
+            }
+          }
+        }
+
+        if (target.comments) {
+          for (const cid of Object.keys(target.comments)) {
+            const c = target.comments[cid];
+            if (c && typeof c.blockId === "string" && !Object.prototype.hasOwnProperty.call(blocks, c.blockId)) {
+              brokenLinks++;
+            }
+          }
+        }
+      }
+
+      checks.push({
+        ok: xmlUnsafeCount === 0,
+        msg: xmlUnsafeCount === 0
+          ? "Zero XML-unsafe chars (< > & \" ' \\) in all IDs"
+          : `${xmlUnsafeCount} XML-unsafe ID(s) detected!`
+      });
+      checks.push({
+        ok: schemaViolations === 0,
+        msg: schemaViolations === 0
+          ? "Editor schema intact (inputs, fields, parent, topLevel x/y)"
+          : `${schemaViolations} block schema violation(s) detected!`
+      });
+      checks.push({
+        ok: brokenLinks === 0,
+        msg: brokenLinks === 0
+          ? "100% reference integrity (parent, next, inputs, comments)"
+          : `${brokenLinks} broken block reference(s) detected!`
+      });
+
+      return { passed: checks.every(c => c.ok), checks };
+    }
+
+    /**
+     * ============================================================================
+     * Pipeline Runner & Live .sb3 Repacker
+     * ============================================================================
+     */
+    function getOptions() {
+      const opts = {};
+      for (const p of PASS_DEFS) opts[p.id] = document.getElementById(`opt-${p.id}`).checked;
+      return opts;
+    }
+
+    async function buildMinifiedSb3(jsonStr, optimizeZipAndSvg, token) {
+      const zip = new JSZip();
+      zip.file("project.json", jsonStr);
+
+      let svgSaved = 0;
+      for (const asset of appState.assetFiles) {
+        if (optimizeZipAndSvg && asset.name.toLowerCase().endsWith(".svg")) {
+          const minData = minifySvgBytes(asset.data);
+          svgSaved += Math.max(0, asset.data.length - minData.length);
+          zip.file(asset.name, minData);
+        } else {
+          zip.file(asset.name, asset.data);
+        }
+      }
+
+      const blob = await zip.generateAsync({
+        type: "blob",
+        compression: "DEFLATE",
+        compressionOptions: { level: optimizeZipAndSvg ? 9 : 6 }
+      });
+
+      if (token !== appState.repackToken) return;
+      appState.minifiedSb3Blob = blob;
+      appState.minifiedSb3Bytes = blob.size;
+      appState.svgBytesSaved = svgSaved;
+
+      // Update Pass 9 badge with SVG + ZIP savings
+      const p9Badge = document.getElementById("save-p9");
+      if (p9Badge) {
+        if (!optimizeZipAndSvg) {
+          p9Badge.textContent = "OFF";
+          p9Badge.className = "font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-500 shrink-0";
+        } else {
+          p9Badge.textContent = svgSaved > 0 ? `Lv.9 (-${formatBytes(svgSaved, 1)} SVG)` : "DEFLATE Lv.9";
+          p9Badge.className = "font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shrink-0";
+        }
+      }
+
+      // Update .sb3 Archive Card
+      document.getElementById("stat-sb3-after").textContent = formatBytes(blob.size);
+      if (appState.originalSb3Bytes > 0) {
+        const sb3Saved = appState.originalSb3Bytes - blob.size;
+        const sb3Pct = (sb3Saved / appState.originalSb3Bytes) * 100;
+        document.getElementById("stat-sb3-pct").textContent = `${sb3Saved >= 0 ? "-" : "+"}${Math.abs(sb3Pct).toFixed(1)}%`;
+        document.getElementById("stat-sb3-detail").textContent = `Before: ${formatBytes(appState.originalSb3Bytes)} (${sb3Saved >= 0 ? "-" : "+"}${formatBytes(Math.abs(sb3Saved))})`;
+      } else {
+        document.getElementById("stat-sb3-pct").textContent = "NEW .sb3";
+        document.getElementById("stat-sb3-detail").textContent = `Wrapped from project.json`;
+      }
+    }
+
+    function runCompression() {
+      if (!appState.originalJsonStr) return;
+      const t0 = performance.now();
+      const opts = getOptions();
+
+      // Deep clone from immutable original JSON string
+      const proj = JSON.parse(appState.originalJsonStr);
+      const reports = [];
+      let prevBytes = appState.originalBytes;
+
+      const measure = (id, enabled, fn) => {
+        if (!enabled) {
+          reports.push({ id, saved: 0, enabled: false });
+          return;
+        }
+        fn();
+        const curBytes = getByteLength(JSON.stringify(proj));
+        const saved = Math.max(0, prevBytes - curBytes);
+        prevBytes = curBytes;
+        reports.push({ id, saved, enabled: true });
+      };
+
+      // Execution order:
+      // 1. Pass 12 BEFORE ID shortening (so protectedListIds match original IDs)
+      measure("p12", opts.p12, () => pass12_clearUnprotectedLists(proj));
+      // 2. Structural removals
+      measure("p8",  opts.p8,  () => pass8_removeHiddenMonitors(proj));
+      measure("p11", opts.p11, () => pass11_stripStickyComments(proj));
+      measure("p10", opts.p10, () => pass10_stripNoopCommentBlocks(proj));
+      measure("p7",  opts.p7,  () => pass7_removeOrphanBlocks(proj));
+      // 3. XML-Safe ID shortening
+      measure("p1",  opts.p1,  () => pass1_shortenBlockIds(proj));
+      measure("p2",  opts.p2,  () => pass2_shortenVarListBroadcastIds(proj));
+      measure("p3",  opts.p3,  () => pass3_shortenProcArgIds(proj));
+      // 4. Safe value/flag compaction
+      measure("p4",  opts.p4,  () => pass4_stripSafeFalsyFlags(proj));
+      measure("p5",  opts.p5,  () => pass5_clearHiddenFallbacks(proj));
+      measure("p6",  opts.p6,  () => pass6_roundCoords(proj));
+      // Pass 9 is tracked during .sb3 repacking
+      reports.push({ id: "p9", saved: 0, enabled: opts.p9 });
+
+      const finalStr = JSON.stringify(proj);
+      const finalBytes = getByteLength(finalStr);
+      const elapsed = Math.round(performance.now() - t0);
+
+      appState.compressedJsonStr = finalStr;
+      appState.compressedBytes = finalBytes;
+      appState.passReports = reports;
+      appState.verifyResult = verifyEditorSafety(finalStr);
+
+      renderResults(elapsed);
+
+      const token = ++appState.repackToken;
+      document.getElementById("stat-sb3-after").textContent = "Packing...";
+      buildMinifiedSb3(finalStr, opts.p9, token);
+    }
+
+    /**
+     * ============================================================================
+     * UI Rendering
+     * ============================================================================
+     */
+    function renderAnalysis(an) {
+      document.getElementById("an-summary").textContent = `${an.targetsCount} targets · ${an.totalBlocks.toLocaleString()} blocks`;
+
+      const total = Math.max(1, appState.originalBytes);
+      const pBlocks = (an.blocksBytes / total) * 100;
+      const pLists = (an.listsBytes / total) * 100;
+      const pVars = (an.varsBytes / total) * 100;
+      const pCom = (an.commentsBytes / total) * 100;
+      const pOther = Math.max(0, 100 - pBlocks - pLists - pVars - pCom);
+
+      document.getElementById("an-breakdown-bar").innerHTML = `
+        <div style="width:${pBlocks}%" class="bg-emerald-500 h-full" title="Blocks: ${formatBytes(an.blocksBytes)}"></div>
+        <div style="width:${pLists}%" class="bg-indigo-500 h-full" title="Lists: ${formatBytes(an.listsBytes)}"></div>
+        <div style="width:${pVars}%" class="bg-cyan-500 h-full" title="Variables: ${formatBytes(an.varsBytes)}"></div>
+        <div style="width:${pCom}%" class="bg-amber-500 h-full" title="Comments: ${formatBytes(an.commentsBytes)}"></div>
+        <div style="width:${pOther}%" class="bg-zinc-600 h-full" title="Other: ${formatBytes(an.otherBytes)}"></div>
+      `;
+
+      document.getElementById("bd-blocks").textContent = `${formatBytes(an.blocksBytes, 1)} (${pBlocks.toFixed(0)}%)`;
+      document.getElementById("bd-lists").textContent = `${formatBytes(an.listsBytes, 1)} (${pLists.toFixed(0)}%)`;
+      document.getElementById("bd-vars").textContent = `${formatBytes(an.varsBytes, 1)} (${pVars.toFixed(0)}%)`;
+      document.getElementById("bd-comments").textContent = `${formatBytes(an.commentsBytes, 1)} (${pCom.toFixed(0)}%)`;
+      document.getElementById("bd-other").textContent = `${formatBytes(an.otherBytes, 1)} (${pOther.toFixed(0)}%)`;
+
+      renderTopListsTable();
+    }
+
+    function renderTopListsTable() {
+      const tbody = document.getElementById("an-top-lists");
+      const lists = appState.analysis ? appState.analysis.topLists : [];
+      if (lists.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-3 text-center text-zinc-500">No lists in this project</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = lists.map(l => {
+        const isProt = appState.protectedListIds.has(l.id);
+        return `
+          <tr class="hover:bg-zinc-900/50">
+            <td class="py-2 px-2.5">
+              <div class="text-zinc-200 font-semibold truncate max-w-[140px]" title="${escapeHtml(l.name)}">${escapeHtml(l.name)}</div>
+              <div class="text-[10px] text-zinc-500">${escapeHtml(l.sprite)}</div>
+            </td>
+            <td class="py-2 px-2 text-right text-zinc-400">${l.count.toLocaleString()}</td>
+            <td class="py-2 px-2 text-right text-indigo-300">${formatBytes(l.bytes, 1)}</td>
+            <td class="py-2 px-2.5 text-right">
+              <button type="button" data-toggle-protect="${escapeHtml(l.id)}" class="px-2 py-1 rounded-lg text-[10px] font-semibold border transition ${
+                isProt
+                  ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/25"
+                  : "bg-zinc-900 text-zinc-400 border-zinc-700 hover:text-zinc-200"
+              }">
+                ${isProt ? "Protected" : "Unprotected"}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderResults(elapsedMs) {
+      const orig = appState.originalBytes;
+      const comp = appState.compressedBytes;
+      const saved = Math.max(0, orig - comp);
+      const savedPct = orig > 0 ? (saved / orig) * 100 : 0;
+      const limitPct = (comp / SCRATCH_LIMIT_BYTES) * 100;
+      const headroom = SCRATCH_LIMIT_BYTES - comp;
+
+      document.getElementById("stat-json-after").textContent = formatBytes(comp);
+      document.getElementById("stat-json-pct").textContent = `-${savedPct.toFixed(1)}%`;
+      document.getElementById("stat-json-detail").textContent = `Before: ${formatBytes(orig)} (-${formatBytes(saved)})`;
+      document.getElementById("exec-time").textContent = `${elapsedMs} ms`;
+
+      // 5.00 MB Limit Bar (Green <80%, Amber 80-95%, Red >95%)
+      document.getElementById("bar-original").style.width = `${Math.min(100, (orig / SCRATCH_LIMIT_BYTES) * 100)}%`;
+      const compBar = document.getElementById("bar-compressed");
+      compBar.style.width = `${Math.min(100, limitPct)}%`;
+      if (limitPct < 80) {
+        compBar.className = "absolute inset-y-0 left-0 bg-emerald-500 transition-all duration-500";
+      } else if (limitPct <= 95) {
+        compBar.className = "absolute inset-y-0 left-0 bg-amber-500 transition-all duration-500";
+      } else {
+        compBar.className = "absolute inset-y-0 left-0 bg-red-500 transition-all duration-500";
+      }
+
+      document.getElementById("limit-pct-text").textContent = `${limitPct.toFixed(1)}% used`;
+      const badge = document.getElementById("limit-status-badge");
+      if (headroom >= 0) {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/30";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Under 5.00 MB Limit`;
+        document.getElementById("headroom-text").textContent = `${formatBytes(headroom)} headroom remaining`;
+      } else {
+        badge.className = "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-red-500/15 text-red-400 border border-red-500/30";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> Over Limit`;
+        document.getElementById("headroom-text").textContent = `Exceeds limit by ${formatBytes(-headroom)}`;
+      }
+
+      // Per-pass savings badges
+      for (const r of appState.passReports) {
+        if (r.id === "p9") continue;
+        const badgeEl = document.getElementById(`save-${r.id}`);
+        if (!badgeEl) continue;
+        badgeEl.textContent = r.enabled ? `-${formatBytes(r.saved, 1)}` : "OFF";
+        badgeEl.className = r.enabled && r.saved > 0
+          ? "font-mono text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 shrink-0"
+          : "font-mono text-[11px] px-2 py-0.5 rounded bg-zinc-950 text-zinc-500 shrink-0";
+      }
+
+      // Scratch Editor Safety Self-Check
+      const vr = appState.verifyResult;
+      const vBadge = document.getElementById("verify-badge");
+      vBadge.textContent = vr.passed ? "EDITOR SAFE ✓" : "ALERT !";
+      vBadge.className = vr.passed
+        ? "px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+        : "px-2 py-0.5 rounded text-[11px] font-mono font-semibold bg-red-500/15 text-red-400 border border-red-500/30";
+      document.getElementById("verify-list").innerHTML = vr.checks.map(c => `
+        <li class="flex items-start gap-2">
+          <span class="${c.ok ? 'text-emerald-400' : 'text-red-400'} shrink-0">${c.ok ? '✔' : '✘'}</span>
+          <span class="${c.ok ? 'text-zinc-300' : 'text-red-300 font-semibold'}">${c.msg}</span>
+        </li>
+      `).join("");
+    }
+
+    function applyPreset(name) {
+      const cfg = PRESETS[name];
+      if (!cfg) return;
+      for (const p of PASS_DEFS) {
+        document.getElementById(`opt-${p.id}`).checked = !!cfg[p.id];
+      }
+      document.querySelectorAll(".preset-btn").forEach(btn => {
+        const active = btn.dataset.preset === name;
+        btn.classList.toggle("ring-2", active);
+        btn.classList.toggle("ring-emerald-500/60", active);
+      });
+      if (appState.originalJsonStr) runCompression();
+    }
+
+    /**
+     * ============================================================================
+     * File Loading (.sb3 Primary, project.json Fallback)
+     * ============================================================================
+     */
+    async function loadProjectData({ fileName, jsonStr, assetFiles, originalSb3Bytes, isStandaloneJson }) {
+      const parsed = JSON.parse(jsonStr);
+      if (!Array.isArray(parsed.targets)) {
+        throw new Error("Invalid Scratch 3.0 project.json (missing targets array).");
+      }
+
+      appState.fileName = fileName;
+      appState.baseName = fileName.replace(/\.(sb3|json)$/i, "") || "project";
+      appState.isStandaloneJson = isStandaloneJson;
+      appState.assetFiles = assetFiles;
+      appState.originalSb3Bytes = originalSb3Bytes;
+      appState.originalJsonStr = jsonStr;
+      appState.originalBytes = getByteLength(jsonStr);
+      appState.protectedListIds = new Set();
+
+      // Auto-protect static data lists by keyword
+      for (const t of parsed.targets) {
+        for (const lid of Object.keys(t.lists || {})) {
+          const lname = String(t.lists[lid][0] || "").toLowerCase();
+          if (AUTO_PROTECT_KEYWORDS.some(kw => lname.includes(kw))) {
+            appState.protectedListIds.add(lid);
+          }
+        }
+      }
+
+      appState.analysis = analyzeProject(parsed);
+
+      document.getElementById("file-badge").classList.remove("hidden");
+      document.getElementById("file-name-display").textContent = fileName;
+      document.getElementById("file-type-display").textContent = isStandaloneJson ? "JSON -> SB3" : "SB3";
+      document.getElementById("asset-count-display").textContent = `${assetFiles.length} asset(s)`;
+      document.getElementById("json-notice").classList.toggle("hidden", !isStandaloneJson);
+
+      document.getElementById("empty-state").classList.add("hidden");
+      document.getElementById("results-panel").classList.remove("hidden");
+
+      renderAnalysis(appState.analysis);
+      runCompression();
+    }
+
+    async function handleFile(file) {
+      if (!file) return;
+      try {
+        const isJson = file.name.toLowerCase().endsWith(".json") || file.type === "application/json";
+        if (!isJson) {
+          showToast(`Unpacking ${file.name}...`, "info");
+          const zip = await JSZip.loadAsync(file);
+          const projFile = zip.file("project.json");
+          if (!projFile) {
+            showToast("Error: project.json not found inside .sb3 archive.", "error");
+            return;
+          }
+          const jsonStr = await projFile.async("string");
+          const assetFiles = [];
+          for (const name of Object.keys(zip.files)) {
+            const entry = zip.files[name];
+            if (!entry.dir && name !== "project.json") {
+              assetFiles.push({ name, data: await entry.async("uint8array") });
+            }
+          }
+          await loadProjectData({
+            fileName: file.name,
+            jsonStr,
+            assetFiles,
+            originalSb3Bytes: file.size,
+            isStandaloneJson: false
+          });
+          showToast(`Loaded ${file.name} (${formatBytes(file.size)})`, "success");
+        } else {
+          const jsonStr = await file.text();
+          await loadProjectData({
+            fileName: file.name,
+            jsonStr,
+            assetFiles: [],
+            originalSb3Bytes: 0,
+            isStandaloneJson: true
+          });
+          showToast(`Loaded ${file.name} — ready to export as .sb3`, "info");
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(`Failed to load file: ${err.message}`, "error");
+      }
+    }
+
+    /**
+     * ============================================================================
+     * Realistic In-Memory Sample .sb3 Generator
+     * ============================================================================
+     */
+    async function loadSampleSb3() {
+      const svgContent = `<!-- Sample Scratch Vector Costume -->
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <!-- Background Badge -->
+  <rect width="96" height="96" rx="20" fill="#10b981" />
+  <circle cx="48" cy="48" r="26" fill="#09090b" />
+  <path d="M48 28 L56 48 L48 68 L40 48 Z" fill="#6366f1" />
+</svg>`;
+      const svgMd5 = "d41d8cd98f00b204e9800998ecf8427e";
+      const svgFileName = `${svgMd5}.svg`;
+
+      const sampleProject = {
+        targets: [
+          {
+            isStage: true,
+            name: "Stage",
+            variables: {
+              "var_uuid_9f8e7d6c5b4a3210": ["Player_High_Score", 0],
+              "var_uuid_1a2b3c4d5e6f7890": ["Gravity_Constant", -9.8]
+            },
+            lists: {
+              "list_uuid_mesh_data_998877": [
+                "Level_Mesh_Data",
+                Array.from({ length: 120 }, (_, i) => `v ${(i * 0.25).toFixed(4)} ${(Math.sin(i)).toFixed(4)} 0`)
+              ],
+              "list_uuid_debug_log_112233": [
+                "Temp_Debug_Log",
+                Array.from({ length: 80 }, (_, i) => `Frame ${i}: render ok`)
+              ]
+            },
+            broadcasts: { "bc_uuid_game_start_0001": "Start_Game_Loop" },
+            blocks: {},
+            comments: {
+              "cmt_uuid_stage_0001": {
+                blockId: null, x: 120.4567, y: 240.8912, width: 220, height: 100, minimized: false,
+                text: "Stage note: All code stays 100% visible in Scratch Editor!"
+              }
+            },
+            currentCostume: 0,
+            costumes: [{
+              name: "backdrop1", dataFormat: "svg", assetId: svgMd5, md5ext: svgFileName, rotationCenterX: 48, rotationCenterY: 48
+            }],
+            sounds: [],
+            volume: 100
+          },
+          {
+            isStage: false,
+            name: "Engine3D",
+            variables: {
+              "var_uuid_local_velx_554433": ["local_velocity_x", 0.5]
+            },
+            lists: {},
+            broadcasts: {},
+            blocks: {
+              "blk_uuid_hat_flag_00000001": {
+                opcode: "event_whenflagclicked", next: "blk_uuid_call_cmt_00000002", parent: null,
+                inputs: {}, fields: {}, shadow: false, topLevel: true, x: 48.2391, y: 112.8842
+              },
+              "blk_uuid_call_cmt_00000002": {
+                opcode: "procedures_call", next: "blk_uuid_call_ren_00000003", parent: "blk_uuid_hat_flag_00000001",
+                inputs: { "arg_uuid_cmt_text_12345678": [1, [10, "Initialize 3D projection matrix"]] },
+                fields: {}, shadow: false, topLevel: false,
+                mutation: { tagName: "mutation", children: [], proccode: "// %s", argumentids: "[\"arg_uuid_cmt_text_12345678\"]", warp: "false" }
+              },
+              "blk_uuid_call_ren_00000003": {
+                opcode: "procedures_call", next: null, parent: "blk_uuid_call_cmt_00000002",
+                inputs: { "arg_uuid_fov_val_87654321": [3, [12, "Player_High_Score", "var_uuid_9f8e7d6c5b4a3210"], [10, "default_hidden_fallback_text"]] },
+                fields: {}, shadow: false, topLevel: false,
+                mutation: { tagName: "mutation", children: [], proccode: "Render Frame with FOV %s", argumentids: "[\"arg_uuid_fov_val_87654321\"]", warp: "true" }
+              },
+              "blk_uuid_def_cmt_00000004": {
+                opcode: "procedures_definition", next: null, parent: null,
+                inputs: { custom_block: [1, "blk_uuid_pro_cmt_00000005"] },
+                fields: {}, shadow: false, topLevel: true, x: 420.512, y: 64.912
+              },
+              "blk_uuid_pro_cmt_00000005": {
+                opcode: "procedures_prototype", next: null, parent: "blk_uuid_def_cmt_00000004",
+                inputs: { "arg_uuid_cmt_text_12345678": [1, "blk_uuid_rep_cmt_00000006"] },
+                fields: {}, shadow: true, topLevel: false,
+                mutation: { tagName: "mutation", children: [], proccode: "// %s", argumentids: "[\"arg_uuid_cmt_text_12345678\"]", argumentnames: "[\"comment_string\"]", argumentdefaults: "[\"\"]", warp: "false" }
+              },
+              "blk_uuid_rep_cmt_00000006": {
+                opcode: "argument_reporter_string_number", next: null, parent: "blk_uuid_pro_cmt_00000005",
+                inputs: {}, fields: { VALUE: ["comment_string", null] }, shadow: true, topLevel: false
+              },
+              "blk_uuid_def_ren_00000007": {
+                opcode: "procedures_definition", next: "blk_uuid_set_var_00000009", parent: null,
+                inputs: { custom_block: [1, "blk_uuid_pro_ren_00000008"] },
+                fields: {}, shadow: false, topLevel: true, x: 420.111, y: 240.333
+              },
+              "blk_uuid_pro_ren_00000008": {
+                opcode: "procedures_prototype", next: null, parent: "blk_uuid_def_ren_00000007",
+                inputs: { "arg_uuid_fov_val_87654321": [1, "blk_uuid_rep_fov_00000010"] },
+                fields: {}, shadow: true, topLevel: false,
+                mutation: { tagName: "mutation", children: [], proccode: "Render Frame with FOV %s", argumentids: "[\"arg_uuid_fov_val_87654321\"]", argumentnames: "[\"camera_fov_degrees\"]", argumentdefaults: "[\"90\"]", warp: "true" }
+              },
+              "blk_uuid_rep_fov_00000010": {
+                opcode: "argument_reporter_string_number", next: null, parent: "blk_uuid_pro_ren_00000008",
+                inputs: {}, fields: { VALUE: ["camera_fov_degrees", null] }, shadow: true, topLevel: false
+              },
+              "blk_uuid_set_var_00000009": {
+                opcode: "data_setvariableto", next: null, parent: "blk_uuid_def_ren_00000007",
+                inputs: { VALUE: [3, "blk_uuid_rep_use_00000011", [10, "0"]] },
+                fields: { VARIABLE: ["local_velocity_x", "var_uuid_local_velx_554433"] },
+                shadow: false, topLevel: false
+              },
+              "blk_uuid_rep_use_00000011": {
+                opcode: "argument_reporter_string_number", next: null, parent: "blk_uuid_set_var_00000009",
+                inputs: {}, fields: { VALUE: ["camera_fov_degrees", null] }, shadow: false, topLevel: false
+              },
+              "blk_uuid_orphan_unused_99": {
+                opcode: "motion_movesteps", next: null, parent: null,
+                inputs: { STEPS: [1, [4, "10"]] }, fields: {}, shadow: false, topLevel: false
+              }
+            },
+            comments: {},
+            currentCostume: 0,
+            costumes: [{
+              name: "icon", dataFormat: "svg", assetId: svgMd5, md5ext: svgFileName, rotationCenterX: 48, rotationCenterY: 48
+            }],
+            sounds: [],
+            volume: 100, visible: true, x: 12.789, y: -4.123, size: 100, direction: 90, draggable: false, rotationStyle: "all around"
+          }
+        ],
+        monitors: [
+          { id: "var_uuid_9f8e7d6c5b4a3210", mode: "default", opcode: "data_variable", params: { VARIABLE: "Player_High_Score" }, spriteName: null, value: 0, x: 5.4, y: 5.6, visible: true },
+          { id: "var_uuid_1a2b3c4d5e6f7890", mode: "default", opcode: "data_variable", params: { VARIABLE: "Gravity_Constant" }, spriteName: null, value: -9.8, x: 5, y: 32, visible: false }
+        ],
+        extensions: [],
+        meta: { semver: "3.0.0", vm: "0.2.0", agent: "Mozilla/5.0" }
+      };
+
+      const jsonStr = JSON.stringify(sampleProject, null, 2);
+      const svgBytes = textEncoder.encode(svgContent);
+
+      const origZip = new JSZip();
+      origZip.file("project.json", jsonStr);
+      origZip.file(svgFileName, svgBytes);
+      const origBlob = await origZip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+
+      await loadProjectData({
+        fileName: "sample-3d-engine.sb3",
+        jsonStr,
+        assetFiles: [{ name: svgFileName, data: svgBytes }],
+        originalSb3Bytes: origBlob.size,
+        isStandaloneJson: false
+      });
+      showToast("Loaded sample-3d-engine.sb3 — 100% Editor-Safe compression ready!", "success");
+    }
+
+    /**
+     * ============================================================================
+     * Export & Copy Handlers
+     * ============================================================================
+     */
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    document.getElementById("btn-download-sb3").addEventListener("click", async () => {
+      if (!appState.compressedJsonStr) return;
+      const btn = document.getElementById("btn-download-sb3");
+      const label = document.getElementById("btn-download-sb3-text");
+      btn.disabled = true;
+      label.textContent = "Packing .sb3...";
+      try {
+        let blob = appState.minifiedSb3Blob;
+        if (!blob) {
+          const zip = new JSZip();
+          zip.file("project.json", appState.compressedJsonStr);
+          for (const asset of appState.assetFiles) zip.file(asset.name, asset.data);
+          blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 9 } });
+        }
+        const outName = `${appState.baseName}-minified.sb3`;
+        downloadBlob(blob, outName);
+        showToast(`Downloaded ${outName} (${formatBytes(blob.size)})`, "success");
+      } catch (err) {
+        showToast(`Export failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        label.textContent = "Download Minified .sb3";
+      }
+    });
+
+    document.getElementById("btn-download-json").addEventListener("click", () => {
+      if (!appState.compressedJsonStr) return;
+      const blob = new Blob([appState.compressedJsonStr], { type: "application/json" });
+      downloadBlob(blob, "project.json");
+      showToast(`Downloaded project.json (${formatBytes(appState.compressedBytes)})`, "success");
+    });
+
+    document.getElementById("btn-copy-md").addEventListener("click", () => {
+      if (!appState.compressedJsonStr) return;
+      const orig = appState.originalBytes;
+      const comp = appState.compressedBytes;
+      const saved = Math.max(0, orig - comp);
+      const pct = orig > 0 ? ((saved / orig) * 100).toFixed(2) : "0.00";
+      const sb3Row = appState.originalSb3Bytes > 0
+        ? `| **.sb3 Archive** | ${formatBytes(appState.originalSb3Bytes)} | ${formatBytes(appState.minifiedSb3Bytes)} |`
+        : `| **.sb3 Archive** | N/A (JSON) | ${formatBytes(appState.minifiedSb3Bytes)} |`;
+
+      const lines = [
+        `### ⚡ SB3 Extreme Minifier Report (Editor-Safe)`,
+        `**Project:** \`${appState.fileName}\` → \`${appState.baseName}-minified.sb3\``,
+        ``,
+        `| Metric | Original | Minified |`,
+        `| :--- | ---: | ---: |`,
+        `| **project.json** | ${formatBytes(orig)} (${orig.toLocaleString()} B) | ${formatBytes(comp)} (${comp.toLocaleString()} B) |`,
+        sb3Row,
+        `| **JSON Space Saved** | — | **-${formatBytes(saved)} (-${pct}%)** |`,
+        `| **Scratch 5.00 MB Limit** | ${orig <= SCRATCH_LIMIT_BYTES ? "✅ Pass" : "❌ Over"} | ${comp <= SCRATCH_LIMIT_BYTES ? `✅ Pass (${formatBytes(SCRATCH_LIMIT_BYTES - comp)} headroom)` : `❌ Over by ${formatBytes(comp - SCRATCH_LIMIT_BYTES)}`} |`,
+        `| **Scratch Editor Safety** | — | ${appState.verifyResult && appState.verifyResult.passed ? "✅ 100% Editor-Safe" : "⚠️ Check warnings"} |`
+      ];
+
+      const ta = document.createElement("textarea");
+      ta.value = lines.join("\n");
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Copied Markdown report to clipboard!", "success");
+      } catch {
+        showToast("Failed to copy report.", "error");
+      }
+      ta.remove();
+    });
+
+    /**
+     * ============================================================================
+     * Event Listeners & Boot
+     * ============================================================================
+     */
+    initPassesUI();
+
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file-input");
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) handleFile(e.target.files[0]);
+      fileInput.value = "";
+    });
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dropzone-active");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dropzone-active"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dropzone-active");
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+    });
+
+    document.getElementById("btn-load-sample").addEventListener("click", loadSampleSb3);
+    document.getElementById("btn-run-compress").addEventListener("click", () => {
+      runCompression();
+      showToast("Re-ran compression passes!", "success");
+    });
+
+    document.querySelectorAll(".preset-btn").forEach(btn => {
+      btn.addEventListener("click", () => applyPreset(btn.dataset.preset));
+    });
+
+    document.getElementById("passes-section-a").addEventListener("change", () => {
+      if (appState.originalJsonStr) runCompression();
+    });
+    document.getElementById("passes-section-b").addEventListener("change", () => {
+      if (appState.originalJsonStr) runCompression();
+    });
+
+    document.getElementById("an-top-lists").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-toggle-protect]");
+      if (!btn) return;
+      const lid = btn.getAttribute("data-toggle-protect");
+      if (appState.protectedListIds.has(lid)) appState.protectedListIds.delete(lid);
+      else appState.protectedListIds.add(lid);
+      renderTopListsTable();
+      if (appState.originalJsonStr) runCompression();
+    });
+
+    // Default to Code-Preserving Extreme preset
+    applyPreset("codePreserving");
+  </script>
+</body>
+</html>
