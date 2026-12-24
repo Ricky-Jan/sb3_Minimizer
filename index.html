@@ -543,6 +543,13 @@
 
     // Pass 1: Per-Sprite Short Block IDs (Frequency-sorted, XML-safe)
     function pass1_shortenBlockIds(proj) {
+      // Collect all variable, list & broadcast IDs across all targets so block IDs NEVER collide with them
+      const reservedVlIds = new Set();
+      for (const t of proj.targets || []) {
+        for (const id of Object.keys(t.variables || {})) reservedVlIds.add(id);
+        for (const id of Object.keys(t.lists || {})) reservedVlIds.add(id);
+        for (const id of Object.keys(t.broadcasts || {})) reservedVlIds.add(id);
+      }
       for (const target of proj.targets || []) {
         const blocks = target.blocks;
         if (!blocks || typeof blocks !== "object") continue;
@@ -578,7 +585,7 @@
         }
 
         const sortedIds = Object.keys(blocks).sort((a, b) => (freq[b] || 0) - (freq[a] || 0));
-        const nextId = createIdGenerator();
+        const nextId = createIdGenerator(reservedVlIds);
         const idMap = Object.create(null);
         for (const oldId of sortedIds) idMap[oldId] = nextId();
 
@@ -1055,6 +1062,14 @@
       let xmlUnsafeCount = 0;
       let schemaViolations = 0;
       let brokenLinks = 0;
+      let idCollisions = 0;
+
+      const allVlIds = new Set();
+      for (const t of parsed.targets || []) {
+        for (const id of Object.keys(t.variables || {})) allVlIds.add(id);
+        for (const id of Object.keys(t.lists || {})) allVlIds.add(id);
+        for (const id of Object.keys(t.broadcasts || {})) allVlIds.add(id);
+      }
 
       for (const target of parsed.targets || []) {
         // Check var/list/broadcast IDs for XML safety
@@ -1065,6 +1080,7 @@
         const blocks = target.blocks || {};
         for (const bid of Object.keys(blocks)) {
           if (XML_UNSAFE_REGEX.test(bid)) xmlUnsafeCount++;
+          if (allVlIds.has(bid)) idCollisions++;
           const b = blocks[bid];
           if (!b || Array.isArray(b)) continue;
 
@@ -1127,6 +1143,12 @@
         msg: brokenLinks === 0
           ? "100% reference integrity (parent, next, inputs, comments)"
           : `${brokenLinks} broken block reference(s) detected!`
+      });
+      checks.push({
+        ok: idCollisions === 0,
+        msg: idCollisions === 0
+          ? "Zero block vs. variable/list ID collisions (Toolbox 100% safe)"
+          : `${idCollisions} block vs. variable/list ID collision(s) detected!`
       });
 
       return { passed: checks.every(c => c.ok), checks };
@@ -1224,9 +1246,9 @@
       measure("p11", opts.p11, () => pass11_stripStickyComments(proj));
       measure("p10", opts.p10, () => pass10_stripNoopCommentBlocks(proj));
       measure("p7",  opts.p7,  () => pass7_removeOrphanBlocks(proj));
-      // 3. XML-Safe ID shortening
-      measure("p1",  opts.p1,  () => pass1_shortenBlockIds(proj));
+      // 3. XML-Safe ID shortening (p2 MUST run before p1 so block IDs never collide with var/list/broadcast IDs!)
       measure("p2",  opts.p2,  () => pass2_shortenVarListBroadcastIds(proj));
+      measure("p1",  opts.p1,  () => pass1_shortenBlockIds(proj));
       measure("p3",  opts.p3,  () => pass3_shortenProcArgIds(proj));
       // 4. Safe value/flag compaction
       measure("p4",  opts.p4,  () => pass4_stripSafeFalsyFlags(proj));
